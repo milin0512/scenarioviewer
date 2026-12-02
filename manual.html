@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'" />
-<title>シナリオ整形ツール 取扱説明書</title>
+<title>Texo.scn 取扱説明書</title>
 <link rel="icon" href="icon.png?v=2" />
 <link rel="apple-touch-icon" href="icon.png?v=2" />
 <meta name="theme-color" content="#ff9500" />
@@ -77,14 +77,14 @@ footer { text-align: center; color: var(--color-text-sub); font-size: 0.82rem; }
 
 <header class="app-header">
   <div class="app-header__inner">
-    <h1>シナリオ整形ツール 取扱説明書</h1>
-    <p>最終更新: 2026-11-25</p>
+    <h1>Scenario 取扱説明書</h1>
+    <p>最終更新: 2026-12-03</p>
   </div>
 </header>
 
 <main id="top">
   <div class="card">
-    <ul><li>シナリオのPDFまたは.txtのファイルを読み込むとシナリオ文章を編集できる</li><li>本ツールで書き出したHTMLファイルを読み込めば続きの編集・プレビューもできる</li><li>ヘッダーから編集タブとプレビュータブを切り替えて使用。例:準備中は編集タブ、セッション中はプレビュータブ</li><li>読み込んだシナリオの内容はすべて端末内で処理される。どこかのサーバーに送信されることはない</li></ul>
+    <ul><li>正式名はTexo.scn(ツール群「Texo」のシナリオ整形ツール。旧称: シナリオ整形ツール)</li><li>シナリオのPDFまたは.txtのファイルを読み込むとシナリオ文章を編集できる</li><li>本ツールで書き出したHTMLファイルを読み込めば続きの編集・プレビューもできる</li><li>ヘッダーから編集タブとプレビュータブを切り替えて使用。例:準備中は編集タブ、セッション中はプレビュータブ</li><li>読み込んだシナリオの内容はすべて端末内で処理される。どこかのサーバーに送信されることはない</li></ul>
     <a class="open-tool" href="./">ツールを開く</a>
   </div>
 
@@ -101,7 +101,7 @@ footer { text-align: center; color: var(--color-text-sub); font-size: 0.82rem; }
 <section class="card sec" id="sec-6"><h2>対応環境・注意点</h2><ul><li>対応ブラウザ: iPhone・iPadのSafari、およびPC・Androidの一般的なブラウザ</li><li>通信は発生しない: 読み込んだシナリオの内容は端末内でのみ処理され、外部サーバーには送信されない</li><li>ダークモード: 端末の設定がダークモードの場合、自動的に配色が切り替わる</li><li>セキュリティ: 他ツールで書き出したものを含め、読み込むHTMLファイルは内容を安全化(サニタイズ)したうえで取り込む。ツール本体と書き出すHTMLの両方にセキュリティ対策(CSP)を付与しており、万一危険なコードが紛れ込んでも実行されず、外部への通信も行われない</li></ul><a class="to-top" href="#top">↑ 目次へ</a></section>
 <section class="card sec" id="sec-7"><h2>うまくいかないときは</h2><ul><li>PDFを読み込んだが文章の順序がおかしい・変な位置で改行される  → 段組み・メモ欄・改ページはある程度自動で整理されるが(上記＜ファイルの読み込み＞参照)、図の中の文字や特殊なレイアウトでは抽出順が乱れることがある。TXT版が入手できる場合はそちらを優先し、ない場合は編集タブで該当箇所を直す</li><li>リボンのボタンが押せない(グレーアウトのまま) → 本文を選択していないと無効のまま。見出し・コピペボタン・NPC化・リンク・文字装飾のボタンは本文をドラッグ選択してから押す</li><li>見出しやコピペボタンを解除したい → 設定済みの範囲を選び直し、同じボタンをもう一度押すと解除される</li><li>コピー操作が反応しない・失敗する → ブラウザやOSの制限でクリップボードへの書き込みができない場合がある。時間を置くか、別の対応方法(手動での書き写しなど)を検討する</li><li>内部リンクをクリックしても何も起きない → 編集タブではリンクは反応しない(誤操作防止のため)。プレビュータブに切り替えてから試す</li><li>編集内容を元に戻したい → リボンの「元に戻す」で直前の操作を取り消せる(最大20件)。それ以上前には戻せない</li><li>読み込んだHTMLの設定が復元されない → 本ツールで書き出した「HTML」以外のファイル(Markdown・テキスト、または他ツールで作ったHTML)は設定の復元に対応していない</li><li>読み込み画面に「前回の続き」が出ない → まだ一度も編集していないか、プライベートブラウズなどでブラウザの保存機能が使えない状態。またはSafariが保存データを消した可能性がある(長期間開かないと消えることがある)</li><li>iPhoneで書き出したHTMLがフォルダに溜まる → iPhoneでは上書き保存ができない。作業途中の保存は自動保存に任せ、書き出しは完成版だけにする</li><li>「共有して保存」ボタンが出ない → HTML形式を選んでいないか、その端末・ブラウザがファイルの共有に対応していない</li></ul><a class="to-top" href="#top">↑ 目次へ</a></section></div>
 
-  <footer>シナリオ整形ツール</footer>
+  <footer>Scenario（Texo.scn）</footer>
 </main>
 
 </body>
