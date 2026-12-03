@@ -1413,11 +1413,20 @@ function renderFileToolsView(container) {
     : "現在: (ファイル未読み込み)";
   container.appendChild(current);
 
+  // 「別のファイルに入れ替える」はブランドカラー(btn--primary)で目立たせて上に置き、「ファイルを追加で読み込む」をその下に置く(2026-12-04、Mikoto要望。
+  // 以前は追加→入れ替え→取扱説明書の順に同じ見た目のボタンが3つ並び、見分けにくかった)。
+  // 「末尾に追加」「入れ替え」の違いは、この2つを隣り合わせに並べた対比で伝える
+  // (ラベルはボタン内で折り返さない長さに収める。2026-07-27、Mikoto要望)。
+  const reloadBtn = document.createElement("button");
+  reloadBtn.type = "button";
+  reloadBtn.className = "btn btn--primary btn--block";
+  reloadBtn.textContent = "別のファイルに入れ替える";
+  reloadBtn.addEventListener("click", openSwitchScreen);
+  container.appendChild(reloadBtn);
+
   const appendBtn = document.createElement("button");
   appendBtn.type = "button";
   appendBtn.className = "btn btn--secondary btn--block";
-  // ラベルはボタン内で折り返さない長さに収める(2026-07-27、Mikoto要望)。
-  // 「末尾に追加」「入れ替え」の違いは、この2つを並べた対比で伝わるようにしている。
   appendBtn.textContent = "ファイルを追加で読み込む";
   appendBtn.addEventListener("click", () => {
     pendingLoadMode = "append";
@@ -1425,12 +1434,11 @@ function renderFileToolsView(container) {
   });
   container.appendChild(appendBtn);
 
-  const reloadBtn = document.createElement("button");
-  reloadBtn.type = "button";
-  reloadBtn.className = "btn btn--secondary btn--block";
-  reloadBtn.textContent = "別のファイルに入れ替える";
-  reloadBtn.addEventListener("click", openSwitchScreen);
-  container.appendChild(reloadBtn);
+  // ファイル操作のボタンと取扱説明書のボタンの間に区切り線を入れて、別の種類の
+  // 操作だとわかるようにする(2026-12-04、Mikoto要望)
+  const divider = document.createElement("hr");
+  divider.className = "file-tools__divider";
+  container.appendChild(divider);
 
   // 取扱説明書(manual.html)はメニューの最下部から別タブで開く(2026-09-29、Mikoto要望。CClogと同じ形式)
   const manualLink = document.createElement("a");

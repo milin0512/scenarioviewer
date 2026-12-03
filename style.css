@@ -308,6 +308,12 @@ body.mode-preview .app-header__menu-btn {
 /* 取扱説明書へのリンク(<a>)をボタンと同じ見た目にする(2026-09-29) */
 a.btn { text-decoration: none; }
 .manual-link { margin-top: 12px; }
+/* メニュー「ファイル」欄で、ファイル操作のボタンと取扱説明書のボタンを分ける区切り線(2026-12-04) */
+.file-tools__divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 14px 0;
+}
 .btn:active { opacity: 0.75; }
 
 .panel {
