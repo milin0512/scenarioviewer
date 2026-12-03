@@ -5132,6 +5132,10 @@ function jumpToHeading(id) {
   if (!target) return;
   var d = target.tagName === 'DETAILS' ? target : target.closest('details');
   while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest('details') : null; }
+  // 狭い画面で開いた目次パネル(画面幅の85%を覆う)は、見出しへ飛んだら閉じる
+  // (2026-12-04、Mikoto要望。ツール本体のプレビュータブで目次を押すと閉じるのに合わせた)。
+  // PC幅では.is-openを付けずに常時表示しているため、外しても何も変わらない。
+  document.getElementById('toc-panel').classList.remove('is-open');
   scrollToBelowFixed(target);
 }
 // 見出しを画面の一番上に合わせると、狭い画面では右上に固定した「☰ 目次・NPC」ボタンと
