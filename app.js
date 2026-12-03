@@ -4678,9 +4678,21 @@ function jumpToHeading(id) {
     d.open = true;
     d = d.parentElement ? d.parentElement.closest("details") : null;
   }
-  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollToBelowChrome(target);
 }
 window.jumpToHeading = jumpToHeading;
+
+// 要素を、上部に固定したヘッダー・リボン・検索バー(.app-chrome)のすぐ下に来るように
+// スクロールする。scrollIntoView({block: "start"})だと画面の一番上に合わせるため、
+// 見出しが固定部分の裏に隠れ、その下の本文から見えているように見えていた
+// (2026-12-04、Mikoto報告)。
+function scrollToBelowChrome(target) {
+  const chrome = document.getElementById("app-chrome");
+  const chromeHeight = chrome ? chrome.getBoundingClientRect().height : 0;
+  const GAP_PX = 8; // 固定部分と見出しの間に少しだけ余白を空ける
+  const top = target.getBoundingClientRect().top + window.scrollY - chromeHeight - GAP_PX;
+  window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}
 
 // 編集タブ用のジャンプ(アウトラインビュー参照)。編集中の本文は折りたたみ構造を
 // 持たず(トグルの木構造はbuildToggleTreeで書き出し・プレビュー用に組み立てるだけ)、
@@ -4690,7 +4702,7 @@ function jumpToHeadingInEditor(hid) {
   const markEl = getHeadingMarks().find((m) => m.dataset.hid === hid);
   if (!markEl) return;
   const block = getHeadingParagraph(markEl);
-  (block || markEl).scrollIntoView({ behavior: "smooth", block: "start" });
+  scrollToBelowChrome(block || markEl);
 }
 
 /* ============================================================
