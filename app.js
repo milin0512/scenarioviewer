@@ -4112,6 +4112,24 @@ function renderOutlineView(container) {
     const row = document.createElement("div");
     row.className = "outline-item__row";
 
+    // 編集欄の開閉トグルは行の左端に、背景なしの開閉マークとして置き、右端の
+    // ジャンプボタン(アクセント色)と位置・見た目の両方で見分けられるようにする
+    // (2026-12-04、Mikoto要望。以前は両方とも右端に同じ灰色ボタンで並んでいた)。
+    const isOpen = outlineOpenHid === markEl.dataset.hid;
+    const toggleTitle = isOpen ? "編集欄を閉じる" : "並び替え・階層を編集";
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "outline-item__toggle";
+    toggleBtn.textContent = isOpen ? "▾" : "▸";
+    toggleBtn.title = toggleTitle;
+    toggleBtn.setAttribute("aria-label", toggleTitle);
+    toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    toggleBtn.addEventListener("click", () => {
+      outlineOpenHid = isOpen ? null : markEl.dataset.hid;
+      renderOutlineView(container);
+    });
+    row.appendChild(toggleBtn);
+
     const levelLabel = document.createElement("span");
     levelLabel.className = "outline-item__level";
     levelLabel.textContent = "Lv" + (markEl.dataset.level || "1");
@@ -4143,20 +4161,6 @@ function renderOutlineView(container) {
       closeSidebar();
     });
     row.appendChild(jumpBtn);
-
-    const isOpen = outlineOpenHid === markEl.dataset.hid;
-    const toggleTitle = isOpen ? "編集欄を閉じる" : "並び替え・階層を編集";
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "outline-item__toggle";
-    toggleBtn.textContent = isOpen ? "▾" : "▸";
-    toggleBtn.title = toggleTitle;
-    toggleBtn.setAttribute("aria-label", toggleTitle);
-    toggleBtn.addEventListener("click", () => {
-      outlineOpenHid = isOpen ? null : markEl.dataset.hid;
-      renderOutlineView(container);
-    });
-    row.appendChild(toggleBtn);
 
     item.appendChild(row);
 

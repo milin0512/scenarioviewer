@@ -588,33 +588,39 @@ a.btn { text-decoration: none; }
   padding: 6px;
 }
 
+/* 編集欄の開閉トグル: 行の左端に置く、背景なしの開閉マーク(2026-12-04)。
+   右端のジャンプボタンと位置・見た目の両方で見分けられるようにする */
 .outline-item__toggle {
   flex-shrink: 0;
   border: none;
-  background: var(--icon-btn-bg);
+  background: transparent;
   color: var(--text-muted);
   border-radius: 6px;
-  min-width: 34px;
+  min-width: 26px;
   min-height: 34px;
-  font-size: 0.9rem;
+  padding: 0;
+  font-size: 1.25rem;
   line-height: 1;
 }
 
-.outline-item__toggle:active { background: var(--accent); color: #fff; }
+.outline-item__toggle[aria-expanded="true"] { color: var(--accent-dark); }
+.outline-item__toggle:active { background: var(--icon-btn-bg); }
 
+/* ジャンプボタン: 行の右端に置く、アクセント色の目立つボタン(2026-12-04) */
 .outline-item__jump {
   flex-shrink: 0;
   border: none;
-  background: var(--icon-btn-bg);
-  color: var(--text-muted);
+  background: var(--accent);
+  color: #fff;
   border-radius: 6px;
   min-width: 34px;
   min-height: 34px;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+  font-weight: bold;
   line-height: 1;
 }
 
-.outline-item__jump:active { background: var(--accent); color: #fff; }
+.outline-item__jump:active { background: var(--accent-dark); }
 
 .outline-item__actions {
   display: flex;
