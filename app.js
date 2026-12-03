@@ -5132,7 +5132,20 @@ function jumpToHeading(id) {
   if (!target) return;
   var d = target.tagName === 'DETAILS' ? target : target.closest('details');
   while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest('details') : null; }
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  scrollToBelowFixed(target);
+}
+// 見出しを画面の一番上に合わせると、狭い画面では右上に固定した「☰ 目次・NPC」ボタンと
+// 重なるため、ボタンが出ているときはその下端より下に来るようにスクロールする
+// (2026-12-04、Mikoto要望。ツール本体のscrollToBelowChromeに合わせた対応)。
+function scrollToBelowFixed(target) {
+  var GAP_PX = 8;
+  var offset = GAP_PX;
+  var btn = document.getElementById('btn-toc-open');
+  if (btn && getComputedStyle(btn).display !== 'none') {
+    offset = btn.getBoundingClientRect().bottom + GAP_PX;
+  }
+  var top = target.getBoundingClientRect().top + window.scrollY - offset;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
 }
 var toastTimer = null;
 function showToast(message, isError) {
