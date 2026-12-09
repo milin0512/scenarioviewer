@@ -2604,6 +2604,8 @@ function applyMarkToSelection(type) {
       // 複数段落にまたがる範囲の場合、段落ごとに個別の.cp-wrapが作られるため
       // (applyCopyButtonMark参照)、判定はcommonAncestorContainerではなく
       // 範囲の開始位置(startContainer)から見る(2026-07-25、Mikoto報告・修正)。
+      // 両端の改行・段落の区切りは先に外す(trimCopyRangeEdges参照)。
+      range = trimCopyRangeEdges(range);
       const existing = findMarkToToggle(range, range.startContainer, (n) => n.classList && n.classList.contains("cp-wrap"));
       pushUndoSnapshot();
       if (existing) {
@@ -2773,6 +2775,68 @@ function wrapAsCpTarget(fragment, cpId) {
 // cp-wrap--first/mid/lastを付けて継ぎ目なく連結して見えるようにし、さらに
 // 最後の段落以外は<p>自体の下マージンを0にして段落間の隙間を消している
 // (解除時はremoveCopyButtonMarkで元に戻す)。
+/* ------------------------------------------------------------
+ * コピー範囲を作る選択の両端から、改行・段落の区切りを外す(2026-12-09、Mikoto報告:
+ * コピー範囲を作ると、範囲の中に意図しない空行が入ることがある)
+ *
+ * 選択の端が文字ではなく改行・段落の区切りにかかっていると、その「中身の無い部分」まで
+ * 範囲に取り込まれ、範囲の中の空行として表示されていた。Chromeで次の3つを再現した。
+ *   1. 終わりが次の段落の先頭(トリプルクリックや、次の行の頭までのドラッグで起きる)
+ *      → 次の段落の分の空の.cp-wrapができ、範囲の末尾(ボタンの行の上)が空行になる
+ *   2. 始まりが前の段落の末尾 → 範囲の先頭に空の段落(空行)ができる
+ *   3. 始まりが行末(<br>の直前) → <br>ごと範囲に入り、範囲の先頭が空行になる
+ * そこで、範囲を作る前に、両端の<br>・段落の区切り・改行/空白だけの文字ノード
+ * (読み込み時の改行の残り)を飛ばして、最初と最後の文字まで縮める。範囲の途中の空行は
+ * 意図して入れたものとして残す。字下げの全角スペースは文字として扱い、外さない。
+ * 文字が1つも無い選択は、そのままにする。
+ * ------------------------------------------------------------ */
+function trimCopyRangeEdges(range) {
+  const root = range.commonAncestorContainer.nodeType === 1
+    ? range.commonAncestorContainer
+    : range.commonAncestorContainer.parentNode;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  for (let n = walker.currentNode.nodeType === 3 ? walker.currentNode : walker.nextNode(); n; n = walker.nextNode()) {
+    if (range.intersectsNode(n)) texts.push(n);
+  }
+  // 範囲に入っている部分([from, to))に、改行・半角空白以外の文字があるか
+  const portion = (t) => {
+    const from = t === range.startContainer ? range.startOffset : 0;
+    const to = t === range.endContainer ? range.endOffset : t.data.length;
+    return { from, to, text: t.data.slice(from, to) };
+  };
+  const isBlank = (s) => /^[\r\n\t ]*$/.test(s);
+  const first = texts.find((t) => !isBlank(portion(t).text));
+  if (!first) return range;
+  const last = [...texts].reverse().find((t) => !isBlank(portion(t).text));
+
+  const fp = portion(first);
+  const lp = portion(last);
+  const startLead = fp.text.match(/^[\r\n\t ]*/)[0].length;
+  const endTrail = lp.text.match(/[\r\n\t ]*$/)[0].length;
+  const trimmed = document.createRange();
+  trimmed.setStart(first, fp.from + startLead);
+  trimmed.setEnd(last, lp.to - endTrail);
+
+  // 端が装飾(太字など)の文字の端にあるときは、装飾の外側まで広げる。内側のままだと
+  // extractContentsが空の装飾要素(<b></b>)を元の位置に残し、それが範囲の後ろ(前)に
+  // 中身の無い段落=空行として切り離されていた。段落・コピー範囲・見出しの要素は越えない。
+  const isEdgeStop = (n) => !n || n === el.editorBody || n.parentNode === el.editorBody ||
+    (n.classList && (n.classList.contains("cp-wrap") || n.classList.contains("cp-target") || n.classList.contains("h-mark")));
+  if (trimmed.startOffset === 0) {
+    let n = trimmed.startContainer;
+    while (n.parentNode && !isEdgeStop(n.parentNode) && n.parentNode.firstChild === n) n = n.parentNode;
+    if (n !== trimmed.startContainer) trimmed.setStartBefore(n);
+  }
+  const endLen = trimmed.endContainer.nodeType === 3 ? trimmed.endContainer.data.length : trimmed.endContainer.childNodes.length;
+  if (trimmed.endOffset === endLen) {
+    let n = trimmed.endContainer;
+    while (n.parentNode && !isEdgeStop(n.parentNode) && n.parentNode.lastChild === n) n = n.parentNode;
+    if (n !== trimmed.endContainer) trimmed.setEndAfter(n);
+  }
+  return trimmed;
+}
+
 function applyCopyButtonMark(range) {
   cpCounter++;
   const cpId = "cp_" + cpCounter + "_" + Date.now().toString(36);
