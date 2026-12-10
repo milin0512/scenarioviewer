@@ -2447,12 +2447,13 @@ el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
 
   const panel = document.createElement("div");
   panel.style.cssText = "position:relative;background:#111;color:#9f9;font:11px/1.35 monospace;"
-    + "padding:4px 6px;max-height:11.5em;overflow:hidden;white-space:pre-wrap;word-break:break-all;pointer-events:none;";
+    + "padding:4px 6px;white-space:pre-wrap;word-break:break-all;pointer-events:none;";
   const copyBtn = document.createElement("button");
   copyBtn.type = "button";
   copyBtn.textContent = "ログをコピー";
   copyBtn.style.cssText = "position:absolute;right:4px;top:4px;font-size:11px;pointer-events:auto;";
   const logBox = document.createElement("div");
+  logBox.style.cssText = "max-height:14em;overflow:hidden;margin-right:76px;";
   panel.appendChild(copyBtn);
   panel.appendChild(logBox);
   chrome.appendChild(panel);
@@ -2470,6 +2471,7 @@ el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
     lines.push(line);
     if (lines.length > 8) lines.shift();
     logBox.textContent = lines.join("\n");
+    logBox.scrollTop = logBox.scrollHeight; // 長い行で溢れたときも最新の行が見えるように
   };
   copyBtn.addEventListener("click", () => {
     const text = `UA: ${navigator.userAgent}\n` + all.join("\n");
@@ -2499,12 +2501,56 @@ el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
     return t.tagName ? t.tagName.toLowerCase() + (t.id ? "#" + t.id : "") : "?";
   };
 
+  // 位置の記録(2026-12-11追加): 失敗した1回で、タップがリボンではなくヘッダーに
+  // 届いていたため、見た目の位置と当たり判定の位置がずれていないかを確かめる。
+  // 座標はすべてclientX/Y基準(レイアウトビューポート)。
+  // 指/マウスの座標・その座標にある要素(elementFromPoint)・ヘッダー/リボン/
+  // .app-chromeの上端下端・visualViewportのずれ・.app-chromeのtransformを記録する。
+  const header = chrome.querySelector(".app-header") || chrome.querySelector("header");
+  const ribbon = el.miniToolbar;
+  const r0 = (n) => Math.round(n);
+  const rectStr = (node) => {
+    if (!node) return "-";
+    const r = node.getBoundingClientRect();
+    return `${r0(r.top)}〜${r0(r.bottom)}`;
+  };
+  const geom = () => {
+    const vv = window.visualViewport;
+    const vvs = vv ? `vv(off${r0(vv.offsetTop)} page${r0(vv.pageTop)} h${r0(vv.height)})` : "vv?";
+    return `ヘッダー${rectStr(header)} リボン${rectStr(ribbon)} chrome${rectStr(chrome)}`
+      + ` ${vvs} scrollY${r0(window.scrollY)} innerH${window.innerHeight} tf:${chrome.style.transform || "なし"}`;
+  };
+  const pointOf = (e) => {
+    const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+    const p = t || e;
+    if (typeof p.clientX !== "number") return null;
+    return { x: p.clientX, y: p.clientY };
+  };
+
   ["touchstart", "touchend", "touchcancel", "mousedown", "mouseup", "click"].forEach((type) => {
     document.addEventListener(type, (e) => {
       if (e.target === copyBtn) return;
-      log(`${type} ${targetInfo(e.target)} ${state_()}`);
+      let extra = "";
+      const p = pointOf(e);
+      if (p) {
+        const hit = document.elementFromPoint(p.x, p.y);
+        extra = ` @(${r0(p.x)},${r0(p.y)}) 点の要素:${targetInfo(hit)}`;
+        // 位置関係は指が触れたとき・mousedownのときだけ記録する(記録が長くなりすぎないように)
+        if (type === "touchstart" || type === "mousedown") extra += ` {${geom()}}`;
+      }
+      log(`${type} ${targetInfo(e.target)}${extra} ${state_()}`);
     }, { capture: true, passive: true });
   });
+
+  // .app-chromeのずらし量(transform)と非表示の切り替えを記録する
+  let lastTf = null;
+  new MutationObserver(() => {
+    const tf = `${chrome.style.transform || "なし"}${chrome.classList.contains("is-scroll-hidden") ? " 隠" : ""}`;
+    if (tf === lastTf) return;
+    lastTf = tf;
+    const vv = window.visualViewport;
+    log(`chrome位置変更 tf:${tf}${vv ? ` vv.off${r0(vv.offsetTop)}` : ""}`);
+  }).observe(chrome, { attributes: true, attributeFilter: ["style", "class"] });
 
   let lastSel = "";
   document.addEventListener("selectionchange", () => {
