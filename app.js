@@ -2168,6 +2168,11 @@ function findAndReplaceInEditor(searchTerm, replaceTerm) {
  * ========================================================== */
 
 let savedRange = null;
+// リボンのボタンを押した瞬間に控える選択範囲(capturePressedRange参照)
+let pressedRange = null;
+let pressedAt = 0;
+let pressedRangeTimer = null;
+const PRESSED_RANGE_TTL_MS = 3000; // 押してからclickまでに、これより長くかかったものは使わない
 
 const ribbonActionBtns = Array.from(el.miniToolbar.querySelectorAll("button[data-action]"));
 
@@ -2216,7 +2221,10 @@ function captureCurrentSelectionIfAny() {
 // 2026-08-01)。
 let ribbonActionsEnabled = null;
 function updateRibbonActionButtons() {
-  const enabled = state.mode === "edit" && !!savedRange;
+  // ボタンを押している途中(pressedRangeを控えた直後)に選択が解除されても、無効にしない。
+  // 無効にするとclickが発火せず、控えた範囲を使えないため(2026-12-10、capturePressedRange参照)。
+  const pressing = !!pressedRange && Date.now() - pressedAt < PRESSED_RANGE_TTL_MS;
+  const enabled = state.mode === "edit" && (!!savedRange || pressing);
   if (enabled === ribbonActionsEnabled) return;
   ribbonActionsEnabled = enabled;
   ribbonActionBtns.forEach((btn) => { btn.disabled = !enabled; });
@@ -2364,12 +2372,61 @@ el.editorBody.addEventListener("compositionend", () => {
   repairCopyRanges();
 });
 
+// リボンのボタンを押した瞬間の選択範囲を、selectionchangeとは別に控えておく
+// (2026-12-10、Mikoto報告: iPhoneでトリプルタップで選択→コピペボタン設置を押しても
+// 何も起きず、選択範囲も消えることが、それなりの頻度である)。
+//
+// iPhone/iPadのSafariは、指を離してから(touchend)mousedown・clickを順に送る。
+// ボタンのタップでSafariが本文の選択を解除すると、そのselectionchangeが
+// mousedown・clickより先に届くことがあり、そのときsavedRangeはnullに上書きされる。
+// さらに以前はmousedownでもcaptureCurrentSelectionIfAnyを呼んでいたため、
+// mousedownの時点で選択が消えていると、控えていた範囲もnullで消していた。
+// 結果として、clickのapplyMarkToSelectionは何もせずに終わり、画面には
+// 「押しても反応せず、選択範囲も消えた」ように見えていた(Chromeではタップで選択が
+// 解除されないため再現しない。iPhoneでの経過は実機で確認できていないため推測です)。
+// 2026-07-23のプロトタイプでは「mousedown/touchstartの時点で保存」としていたが、
+// リボン化の際にtouchstartでの保存が無くなっていた。
+//
+// そこで、指が触れた時点(touchstart。Safariがまだ選択を解除していない)と
+// mousedownの時点で、本文に範囲選択があればpressedRangeに控える。選択が無ければ
+// selectionchangeで控えたsavedRangeを引き継ぎ、nullでは上書きしない。clickでは
+// pressedRangeを優先して使う。pressedRangeはselectionchangeでは消さない。
+function liveEditorSelectionRange() {
+  if (state.mode !== "edit") return null;
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (!el.editorBody.contains(range.startContainer) || !el.editorBody.contains(range.endContainer)) return null;
+  return range.cloneRange();
+}
+
+function capturePressedRange() {
+  const live = liveEditorSelectionRange();
+  // 同じタップのtouchstartで控えた範囲があれば、mousedownで選択が消えていても残す
+  if (!live && pressedRange && Date.now() - pressedAt < PRESSED_RANGE_TTL_MS) return;
+  const range = live || (savedRange ? savedRange.cloneRange() : null);
+  pressedRange = range;
+  pressedAt = range ? Date.now() : 0;
+  if (live) savedRange = live.cloneRange();
+  // clickが来ないまま(指をずらしてやめた等)期限が過ぎたら、ボタンの有効/無効を選択範囲に戻す
+  clearTimeout(pressedRangeTimer);
+  if (range) pressedRangeTimer = setTimeout(updateRibbonActionButtons, PRESSED_RANGE_TTL_MS + 50);
+}
+
 el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
+  btn.addEventListener("touchstart", () => { capturePressedRange(); }, { passive: true });
   btn.addEventListener("mousedown", (e) => {
     if (e.cancelable) e.preventDefault();
-    captureCurrentSelectionIfAny();
+    capturePressedRange();
   });
   btn.addEventListener("click", () => {
+    if (pressedRange && Date.now() - pressedAt < PRESSED_RANGE_TTL_MS
+        && el.editorBody.contains(pressedRange.startContainer)
+        && el.editorBody.contains(pressedRange.endContainer)) {
+      savedRange = pressedRange;
+    }
+    pressedRange = null;
+    pressedAt = 0;
     applyMarkToSelection(btn.dataset.action);
   });
 });
