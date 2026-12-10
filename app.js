@@ -2432,6 +2432,97 @@ el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
 });
 
 /* ============================================================
+ * 診断表示(一時的。2026-12-11、Mikoto報告への調査用)
+ *
+ * iPhoneでトリプルタップ選択→コピペボタン設置が反応しない不具合が、v48の修正
+ * (pressedRange)後も再現した(キーボード表示中・OSのコピー/ペーストメニュー表示中、
+ * リボンは普通に見えている状態)。実機でイベントの届き方を確かめるため、URLに
+ * ?debug=1 を付けて開いたときだけ、リボンの下にイベントの記録を表示する。
+ * 通常の利用(?debug=1なし)では何もしない。原因が分かったら取り除く。
+ * ========================================================== */
+(() => {
+  if (!/[?&]debug=1\b/.test(location.search)) return;
+  const chrome = document.getElementById("app-chrome");
+  if (!chrome) return;
+
+  const panel = document.createElement("div");
+  panel.style.cssText = "position:relative;background:#111;color:#9f9;font:11px/1.35 monospace;"
+    + "padding:4px 6px;max-height:11.5em;overflow:hidden;white-space:pre-wrap;word-break:break-all;pointer-events:none;";
+  const copyBtn = document.createElement("button");
+  copyBtn.type = "button";
+  copyBtn.textContent = "ログをコピー";
+  copyBtn.style.cssText = "position:absolute;right:4px;top:4px;font-size:11px;pointer-events:auto;";
+  const logBox = document.createElement("div");
+  panel.appendChild(copyBtn);
+  panel.appendChild(logBox);
+  chrome.appendChild(panel);
+
+  const lines = [];
+  const all = [];
+  let last = 0;
+  const log = (msg) => {
+    const now = performance.now();
+    const gap = last ? Math.round(now - last) : 0;
+    last = now;
+    const line = `+${gap}ms ${msg}`;
+    all.push(line);
+    if (all.length > 300) all.shift();
+    lines.push(line);
+    if (lines.length > 8) lines.shift();
+    logBox.textContent = lines.join("\n");
+  };
+  copyBtn.addEventListener("click", () => {
+    const text = `UA: ${navigator.userAgent}\n` + all.join("\n");
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => log("(ログをコピーしました)"), () => log("(コピー失敗)"));
+  });
+
+  const selInfo = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return "選択なし";
+    if (sel.isCollapsed) return "カーソル";
+    const r = sel.getRangeAt(0);
+    const inBody = el.editorBody.contains(r.startContainer) && el.editorBody.contains(r.endContainer);
+    return `${inBody ? "本文" : "本文外"}${sel.toString().length}字`;
+  };
+  const state_ = () => {
+    const vv = window.visualViewport;
+    const kb = vv ? (window.innerHeight - vv.height > 80 ? "KB" : "-") : "?";
+    return `[${selInfo()} saved:${savedRange ? "有" : "無"} pressed:${pressedRange ? "有" : "無"}`
+      + `${chrome.classList.contains("is-scroll-hidden") ? " 隠" : ""} ${kb}]`;
+  };
+  const targetInfo = (t) => {
+    if (!t || !t.closest) return "?";
+    const btn = t.closest("button");
+    if (btn && btn.dataset.action) return `ボタン${btn.dataset.action}${btn.disabled ? "(無効)" : ""}`;
+    if (btn) return `ボタン「${(btn.getAttribute("aria-label") || btn.textContent || "").trim().slice(0, 8)}」`;
+    if (el.editorBody.contains(t)) return "本文";
+    return t.tagName ? t.tagName.toLowerCase() + (t.id ? "#" + t.id : "") : "?";
+  };
+
+  ["touchstart", "touchend", "touchcancel", "mousedown", "mouseup", "click"].forEach((type) => {
+    document.addEventListener(type, (e) => {
+      if (e.target === copyBtn) return;
+      log(`${type} ${targetInfo(e.target)} ${state_()}`);
+    }, { capture: true, passive: true });
+  });
+
+  let lastSel = "";
+  document.addEventListener("selectionchange", () => {
+    const s = selInfo();
+    if (s === lastSel) return;
+    lastSel = s;
+    log(`選択変化 → ${s}`);
+  });
+
+  const origApply = applyMarkToSelection;
+  applyMarkToSelection = function (type) {
+    log(`実行 ${type} saved:${savedRange ? "有" : "無"}`);
+    return origApply.apply(this, arguments);
+  };
+  log("診断表示オン");
+})();
+
+/* ============================================================
  * 元に戻す(Undo、2026-07-25、Mikoto要望)
  * 本文(editorBody)のHTMLとNPC一覧(state.npcs)をまとめてスナップショットし、
  * 直前の状態に戻す。ネイティブのUndo(Ctrl+Z等)はDOM操作(見出し化・NPC追加等)を
