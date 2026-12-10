@@ -2432,6 +2432,82 @@ el.miniToolbar.querySelectorAll("button[data-action]").forEach((btn) => {
 });
 
 /* ============================================================
+ * リボンのすぐ上(ヘッダーの下端)へのタップを、真下のリボンのボタンへ寄せる
+ * (2026-12-11、Mikoto報告・iPhone実機の診断ログで原因を特定)
+ *
+ * iPhoneでトリプルタップ選択→コピペボタン設置が反応せず、選択範囲も消えることがある
+ * 不具合。診断ログ(TRPGツール開発スペシャリスト/診断ログ/)では、失敗したタップは
+ * ボタンの上端(リボンの上端+6px)より数px上、ヘッダーの下端に触れていた。ヘッダーの
+ * 背景はボタンではないため、Safariが近くのボタンにクリックを寄せる補正をかけ、
+ * clickが「編集」ボタンに送られていた(補正の仕組みは推測です)。編集中に「編集」を
+ * 押しても何も起きず、ヘッダーへのタップで選択範囲も消えるため、「反応しない」ように
+ * 見えていた。見た目の位置と当たり判定のずれは無かった。
+ *
+ * そこで、編集モードで、ヘッダーのボタン以外の部分のうちリボンの上端から
+ * NEAR_RIBBON_PX以内に触れ、その真下(横位置が重なる位置)にリボンのボタンがあれば、
+ * そのボタンを押したものとして扱う。指が触れた時点で選択範囲を控え(capturePressedRange)、
+ * 指を離したときにtouchendのpreventDefaultでSafariのmousedown・click(「編集」への
+ * 補正を含む)を止めてから、ボタンのclickを呼ぶ。指を動かした(スクロール等)ときは
+ * 何もしない。ヘッダーのボタン(編集・プレビュー・メニュー)自体に触れたタップは対象外。
+ * ========================================================== */
+(() => {
+  const chromeEl = document.getElementById("app-chrome");
+  const headerEl = chromeEl ? chromeEl.querySelector(".app-header") : null;
+  if (!chromeEl || !headerEl) return;
+  const NEAR_RIBBON_PX = 12;  // リボンの上端からこの範囲のヘッダーへのタップを寄せる
+  const MOVE_TOLERANCE_PX = 10; // これ以上指が動いたらタップではないとみなす
+  let nearTap = null;
+
+  // 座標(x)の真下にあるリボンのボタン(data-actionのもの)を探す
+  const ribbonButtonBelow = (x) => {
+    const bar = el.miniToolbar.getBoundingClientRect();
+    if (x < bar.left || x > bar.right) return null;
+    return ribbonActionBtns.find((btn) => {
+      const r = btn.getBoundingClientRect();
+      return r.width > 0 && x >= r.left && x <= r.right;
+    }) || null;
+  };
+
+  document.addEventListener("touchstart", (e) => {
+    nearTap = null;
+    if (state.mode !== "edit" || el.miniToolbar.hidden || e.touches.length !== 1) return;
+    if (chromeEl.classList.contains("is-scroll-hidden")) return;
+    const target = e.target;
+    if (!target || !target.closest || !headerEl.contains(target) || target.closest("button")) return;
+    const t = e.touches[0];
+    const ribbonTop = el.miniToolbar.getBoundingClientRect().top;
+    if (t.clientY < ribbonTop - NEAR_RIBBON_PX || t.clientY >= ribbonTop) return;
+    const btn = ribbonButtonBelow(t.clientX);
+    if (!btn) return;
+    nearTap = { btn, id: t.identifier, x: t.clientX, y: t.clientY };
+    capturePressedRange();
+    updateRibbonActionButtons();
+  }, { capture: true, passive: true });
+
+  document.addEventListener("touchmove", (e) => {
+    if (!nearTap) return;
+    const t = Array.from(e.touches).find((tt) => tt.identifier === nearTap.id);
+    if (!t || Math.abs(t.clientX - nearTap.x) > MOVE_TOLERANCE_PX || Math.abs(t.clientY - nearTap.y) > MOVE_TOLERANCE_PX) {
+      nearTap = null;
+    }
+  }, { capture: true, passive: true });
+
+  document.addEventListener("touchcancel", () => { nearTap = null; }, { capture: true, passive: true });
+
+  document.addEventListener("touchend", (e) => {
+    if (!nearTap) return;
+    const tap = nearTap;
+    nearTap = null;
+    const t = Array.from(e.changedTouches).find((tt) => tt.identifier === tap.id);
+    if (!t || Math.abs(t.clientX - tap.x) > MOVE_TOLERANCE_PX || Math.abs(t.clientY - tap.y) > MOVE_TOLERANCE_PX) return;
+    // Safariが送るmousedown・click(「編集」ボタンへの補正を含む)を止める
+    if (e.cancelable) e.preventDefault();
+    if (tap.btn.disabled) return;
+    tap.btn.click(); // ボタンのclickの処理(控えた範囲pressedRangeを使う)をそのまま通す
+  }, { capture: true, passive: false });
+})();
+
+/* ============================================================
  * 診断表示(一時的。2026-12-11、Mikoto報告への調査用)
  *
  * iPhoneでトリプルタップ選択→コピペボタン設置が反応しない不具合が、v48の修正
